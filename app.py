@@ -5,6 +5,7 @@ import pandas as pd
 import streamlit as st
 from utils.art import sparkline
 from utils.charts import chart
+from utils.chat_ui import clear_chat, render_chat
 
 from utils.data_processor import STOCKS, FIELDS, changes, prepare, window, range_stats
 
@@ -13,6 +14,7 @@ st.set_page_config(page_title=TITLE, page_icon="📈", layout="wide")
 st.html(Path("assets/style.css"))
 private = os.getenv("EQUITY_PRIVATE") == "1"
 if private and st.get_option("server.address") not in ("127.0.0.1", "::1", "localhost"):
+    clear_chat()
     st.error("Private history is only available on an explicitly loopback-bound local server. Start Streamlit with --server.address=127.0.0.1.")
     st.stop()
 online = private and os.getenv("EQUITY_NETWORK") == "1"
@@ -89,11 +91,13 @@ def dashboard():
                 df, fetched = read_saved(SNAPSHOT, symbol)
             except (OSError, ValueError, KeyError, AttributeError, TypeError, OverflowError, IndexError):
                 st.error("No usable local history for this symbol. Check the private CSV and its dates or retry later.")
+                clear_chat()
                 return
             origin = "Saved daily snapshot"
         st.caption(f"{origin} | Retrieved {fetched:%d %b %Y %H:%M:%S} PKT")
         if df.index[-1].date() > now.date() or fetched > now:
             st.error("Future timestamp detected. Check the data and system clock.")
+            clear_chat()
             return
         if stale(df.index[-1], now.normalize(), 72):
             st.warning("Last daily observation is over 3 calendar days old. Closures may explain the gap.")
@@ -113,13 +117,16 @@ def dashboard():
         st.caption(label)
         st.caption(f"Available dates | {df.index[0]:%d %b %Y} to {day:%d %b %Y}")
         st.info("Select a start and end date in the sidebar.")
+        clear_chat()
         return
     if custom and dates[0] > dates[1]:
         st.error("Start date must not be after the end date.")
+        clear_chat()
         return
     daily = df.loc[str(dates[0]):str(dates[1])] if custom else window(df,period)
     if daily.empty:
         st.info(f"{label} | No daily sessions in this range. Choose weekdays between {df.index[0]:%d %b %Y} and {day:%d %b %Y}.")
+        clear_chat()
         return
     st.html(f"""<div class="hero">{sparkline(daily.Close)}<div class="tag">{label}</div>
 <h1 class="headline">{stocks[symbol]}</h1><div class="muted"><b class="mint">{symbol}</b>
@@ -155,6 +162,7 @@ def dashboard():
         st.write(f"Average daily shares **{fmt(average, ',.0f')}**")
         st.caption("Drawdown uses the largest percentage drop from a prior closing peak within this range. Daily change uses the preceding session, even outside the range.")
         st.caption("Unadjusted history. Corporate actions may affect comparisons." if private else "Generated locally from a fixed seed. Weekdays include some holidays. The header line follows selected closes.")
+    render_chat(symbol, daily, origin, fetched, ("custom", dates) if custom else ("period", period))
     use_ticks = period=="1D" and intraday and not custom
     with st.container(key="panel"):
         st.html(f'<div class="tag">{symbol} &nbsp; / &nbsp; Market analysis</div>')

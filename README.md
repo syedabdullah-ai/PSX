@@ -41,9 +41,13 @@ closes and can include a prior session outside the selection. One-day intraday
 observations, when available, are separate from daily history and CSV exports.
 Selected range change compares first and last observations inside the selected window, not the full history. The CSV follows the newest-first table order with data origin and retrieval metadata. Synthetic data is fictional. No forecast or accuracy guarantee.
 
+## Local data assistant
+
+Open **Ask Equity Atlas · Data assistant** below the range statistics. The small deterministic assistant answers supported questions about the selected daily series (range and daily return, volume, SMA, drawdown, candles and provenance) and simple market concepts. It supports a set of English and Roman Urdu phrasings, has no external AI service or API key, and does not access news, live status, predictions or trading advice. Chat history stays only in the current Streamlit session and resets whenever the selected symbol, range or observations change or become unavailable.
+
 ## Offline checks
 
-    python -B -m unittest -v test_dashboard
+    python -B -m unittest -v test_dashboard test_assistant
 
 Tests use generated data, mocked requests and temporary snapshots. The internal
 snapshot writer checks all seven symbols, retained dates and timestamps before
