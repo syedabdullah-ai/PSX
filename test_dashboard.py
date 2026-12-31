@@ -8,6 +8,7 @@ from unittest.mock import patch, Mock
 
 import pandas as pd
 import requests
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 from utils.charts import chart
 from utils.data_fetcher import fetch, cached
@@ -29,6 +30,9 @@ class Studio(unittest.TestCase):
         self.net = self.enterContext(patch("requests.Session.request", side_effect=requests.Timeout))
         self.enterContext(patch.dict(os.environ, EQUITY_PRIVATE="0", EQUITY_NETWORK="0"))
         self.enterContext(patch("utils.feed.SNAPSHOT", self.path))
+        prior_address = st.get_option("server.address")
+        st.config.set_option("server.address", "127.0.0.1")
+        self.addCleanup(st.config.set_option, "server.address", prior_address)
         cached.clear()
 
     def app(self):
@@ -218,3 +222,82 @@ class Studio(unittest.TestCase):
             self.assertEqual(csv.Close.tolist(),app.dataframe[0].value.Close.tolist())
             self.assertEqual(set(csv.RetrievedPKT),{"Simulated"})
             self.assertTrue(app.get("download_button"))
+
+
+    def test_private_requires_loopback(self):
+        st.config.set_option("server.address", "0.0.0.0")
+        os.environ.update(EQUITY_PRIVATE="1", EQUITY_NETWORK="1")
+        app = self.app()
+        self.assertFalse(app.exception)
+        self.assertIn("loopback-bound", app.error[0].value)
+        self.assertFalse(app.dataframe)
+        self.net.assert_not_called()
+
+    def test_public_network_flag_cannot_enable_market_calls(self):
+        os.environ.update(EQUITY_PRIVATE="0", EQUITY_NETWORK="1")
+        st.config.set_option("server.address", None)
+        with patch("utils.feed.read_saved", side_effect=AssertionError), patch("utils.data_fetcher.cached", side_effect=AssertionError):
+            app = self.app()
+            self.assertFalse(app.exception)
+            self.assertTrue(app.dataframe)
+            self.net.assert_not_called()
+
+    def test_selected_range_known_change_and_export(self):
+        from utils.feed import export_csv as encode
+        from utils.data_processor import range_stats
+        # Public date bounds are fixed to 2023-2025; these fictional dates exercise
+        # the same 10 -> 12 -> 9 fixture with two observations inside the selection.
+        frame = pd.DataFrame({"Close": [10., 12., 9.]}, index=pd.DatetimeIndex(
+            ["2025-12-23", "2025-12-29", "2025-12-30"], name="Date"))
+        with patch("utils.feed.synthetic", return_value=frame), patch("utils.feed.export_csv", wraps=encode) as capture:
+            app = self.app()
+            app.toggle[0].set_value(True).run()
+            app.date_input[0].set_value((date(2025,12,29), date(2025,12,30))).run()
+            self.assertFalse(app.exception)
+            self.assertTrue(any("Selected range change | -25.00%" in c.value for c in app.caption))
+            export = pd.read_csv(io.BytesIO(encode(*capture.call_args.args)))
+            self.assertEqual(export.Date.tolist(), ["2025-12-30", "2025-12-29"])
+            self.assertEqual(export.Close.tolist(), [9.0, 12.0])
+            self.assertEqual(export.Close.tolist(), app.dataframe[0].value.Close.tolist())
+            self.assertEqual(set(export.Origin), {"Synthetic demo"})
+            app.date_input[0].set_value((date(2025,12,24), date(2025,12,27))).run()
+            self.assertTrue(app.info)
+            self.assertFalse(app.dataframe)
+            self.assertFalse(any("Selected range change" in c.value for c in app.caption))
+            app.date_input[0].set_value((date(2025,12,29), date(2025,12,29))).run()
+            self.assertFalse(app.exception)
+            self.assertTrue(any("Selected range change | N/A" in c.value for c in app.caption))
+        exact = frame.copy()
+        exact.index = pd.DatetimeIndex(["2026-12-24", "2026-12-28", "2026-12-29"], name="Date")
+        self.assertAlmostEqual(range_stats(exact.loc["2026-12-28":"2026-12-29"])[0], -25)
+        self.assertAlmostEqual(range_stats(exact)[0], -10)
+        self.net.assert_not_called()
+
+    def test_failed_refresh_retains_chart_and_data_timestamp_across_midnight(self):
+        from utils.feed import export_csv as encode
+        os.environ.update(EQUITY_PRIVATE="1", EQUITY_NETWORK="1")
+        daily = pd.DataFrame({"Close":[10.,12.,9.]}, index=pd.DatetimeIndex(
+            ["2026-12-24","2026-12-28","2026-12-29"], name="Date"))
+        prior = pd.Timestamp("2026-12-29 10:30:00Z").tz_convert("Asia/Karachi")
+        failure = pd.Timestamp("2026-12-29 19:10:00Z").tz_convert("Asia/Karachi")
+        successful = (daily, pd.DataFrame(), "Fixture", prior, [])
+        unsuccessful = (pd.DataFrame(), pd.DataFrame(), "Fixture", failure, ["Mock failure"])
+        with patch("utils.data_fetcher.cached", return_value=successful) as cache, patch("utils.feed.now_pkt", return_value=prior) as clock, patch("utils.feed.export_csv", wraps=encode) as capture:
+            app = self.app()
+            self.assertFalse(app.exception)
+            before = app.dataframe[0].value.copy()
+            plot_before = app.get("plotly_chart")[0].proto.spec
+            clock.return_value = failure
+            cache.return_value = unsuccessful
+            app.button[0].click().run()
+            self.assertFalse(app.exception)
+            pd.testing.assert_frame_equal(before, app.dataframe[0].value)
+            self.assertEqual(plot_before, app.get("plotly_chart")[0].proto.spec)
+            self.assertTrue(any("30 Dec 2026 00:10:00 PKT | Failed" in c.value for c in app.caption))
+            self.assertTrue(any("Retrieved 29 Dec 2026 15:30:00 PKT" in c.value for c in app.caption))
+            self.assertTrue(any("Latest available daily session | 29 Dec 2026" in c.value for c in app.caption))
+            export = pd.read_csv(io.BytesIO(encode(*capture.call_args.args)))
+            self.assertEqual(set(export.RetrievedPKT), {"2026-12-29T15:30:00+05:00"})
+            self.assertEqual(export.Close.tolist(), before.Close.tolist())
+            self.assertTrue(set(export.Origin).pop().startswith("Previous successful"))
+        self.net.assert_not_called()

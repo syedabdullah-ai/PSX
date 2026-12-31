@@ -12,6 +12,11 @@ DEMO = {"AUR": "Aurora Ceramics", "TID": "Tidal Textiles", "GLN": "Glen Solar"}
 SNAPSHOT = Path(__file__).resolve().parents[1] / "data" / "stock_data.csv"
 
 
+def now_pkt():
+    """Pakistan-time clock kept separate for deterministic UI tests."""
+    return pd.Timestamp.now(tz=ZONE)
+
+
 def synthetic(symbol):
     rng = np.random.default_rng(70 + list(DEMO).index(symbol))
     dates = pd.bdate_range("2023-01-02", "2025-12-31", name="Date")
