@@ -1,0 +1,55 @@
+﻿.stApp{background:radial-gradient(ellipse at 74% 0,#0c2231,transparent 46%),#070e19}
+[data-testid=stSidebar]{background:linear-gradient(160deg,#101f30,#080f1c 70%);border-right:1px solid #203146}
+[data-testid=stHeader]{background:transparent;height:2.6rem}
+.stMainBlockContainer{padding:3rem 3.4% 4rem;max-width:1660px}
+[data-testid=stSidebarContent] .stSidebarUserContent{padding-top:1rem}
+.brand{font:bold 23px system-ui;letter-spacing:-1px;margin:0 0 30px}
+.brand b,.tag,.mint{color:#48edbd}
+.brand i{display:inline-grid;place-items:center;background:linear-gradient(140deg,#80ffdc,#0bbf94);color:#052129;width:38px;height:38px;border-radius:12px;box-shadow:0 6px 22px #00ffd32e;margin-right:10px}
+.tag{font:700 11px system-ui;letter-spacing:2px;text-transform:uppercase}
+.hero,.tile,[data-testid=stVerticalBlockBorderWrapper],.st-key-panel{border:1px solid #26394b;border-radius:19px;box-shadow:inset 0 1px #ffffff0b,0 12px 32px #0003}
+.hero{position:relative;overflow:hidden;background:radial-gradient(ellipse at 79% 60%,#12626366,transparent 45%),linear-gradient(115deg,#13243a,#0a1826);padding:30px 3%;isolation:isolate}
+.hero:before{content:"";position:absolute;inset:-90% -10% -90% 40%;transform:perspective(470px) rotateX(60deg) rotateZ(-28deg);background:linear-gradient(#60ffde1a 1px,transparent 1px),linear-gradient(90deg,#60ffde1a 1px,transparent 1px);background-size:38px 38px;z-index:-2}
+.hero svg{position:absolute;height:100%;right:3%;top:0;z-index:-1;filter:drop-shadow(0 14px 13px #0008);animation:float 6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-6px)}}
+.headline{font:650 clamp(24px,2.55vw,42px)/1.15 system-ui;letter-spacing:-1.3px;margin:15px 0 10px;max-width:68%}
+.muted,.tile{color:#9aafc6;font:13px/1.55 system-ui}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{padding:17px 14px;border-radius:15px;background:linear-gradient(135deg,#142337,#0d1726);transition:.25s}
+.tile:first-child{background:linear-gradient(135deg,#10413e,#0d202b);border-color:#217464}
+.tile:hover{transform:perspective(450px) rotateX(5deg) translateY(-4px);border-color:#3bcba9;box-shadow:0 12px 30px #0006}
+.tile strong{display:block;font:650 clamp(18px,1.42vw,25px) system-ui;letter-spacing:-.6px;margin:9px 0;color:white}
+.tile small{font-size:11px}.tile .up{color:#48edbd}.tile .down{color:#ff748a}
+.st-key-panel{background:#0c1725;padding:20px}
+.stButton button,.stDownloadButton button{transition:.2s;border-radius:10px}
+.stButton button:hover,.stDownloadButton button:hover{transform:translateY(-2px)}
+@media(max-width:1100px){.tiles{grid-template-columns:repeat(4,1fr)}.hero svg{right:-6%;opacity:.65}}
+@media(max-width:940px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{padding:22px 16px}.hero svg{opacity:.32;right:-95px}.headline{max-width:95%}.st-key-panel{padding:12px}.stMainBlockContainer{padding-top:3.6rem}}
+@media(prefers-reduced-motion:reduce){.hero svg,.tile{animation:none;transition:none}}
+
+.hero h1.headline{padding:0;color:#f5faff;overflow-wrap:anywhere}
+.tile,.muted{color:#c3d3e5;font-size:14px}
+.tile small{font-size:13px}
+.tile strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tile:hover,.stButton button:hover,.stDownloadButton button:hover{transform:none}
+.hero svg{animation:none}
+:focus-visible{outline:3px solid #ffcc81!important;outline-offset:3px}
+@media(max-width:540px){
+.hero svg{display:none}
+.hero h1.headline{font-size:1.55rem;max-width:100%}
+.tiles{gap:8px}.tile{padding:12px 10px}.st-key-panel{padding:8px}
+.tag{letter-spacing:1px;line-height:1.6}
+}
+@media(max-width:340px){.tiles{display:block}.tile{margin-bottom:8px}}
+
+.hero svg{width:32%;height:85%;top:8%;right:3%;opacity:.9}
+.hero .tag{max-width:63%;line-height:1.6}
+.hero h1.headline{margin:8px 0}
+.stMainBlockContainer{max-width:1440px}
+.tile{padding:13px 16px}
+@media(max-width:940px){.hero svg{display:none}.hero .tag,.hero h1.headline{max-width:100%}}
+@media(max-width:540px){.tile{padding:12px 9px}.stMainBlockContainer{padding-inline:4%}}
+
+.spark{position:absolute;top:12%;right:3%;width:32%;height:76%;object-fit:contain}
+@media(max-width:940px){.spark{display:none}}
+.stButton button[kind=primary],.stButton button[kind=primary] *{color:#052721!important;font-weight:650}

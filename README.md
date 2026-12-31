@@ -1,0 +1,49 @@
+# PSX | Equity Atlas
+
+[Open the interactive synthetic showcase](https://syedabdullah-ai.github.io/PSX/)
+
+The static Pages preview uses generated data and bundled Plotly.js. The Python app adds custom dates, private history and additional analysis.
+
+
+Local session explorer for fictional data or separately supplied private history.
+Use PowerShell from the cloned PSX folder with the existing Python environment.
+
+## Offline showcase
+
+    $env:EQUITY_PRIVATE='0'
+    $env:EQUITY_NETWORK='0'
+    python -B -m streamlit run app.py --server.port=8574
+
+Open http://127.0.0.1:8574. Streamlit binds to loopback. Stop with Ctrl+C.
+AUR, TID and GLN are fictional examples. A fixed seed generates weekday observations
+from 2 January 2023 through 31 December 2025. Reloading reproduces the same series.
+No market files or portal calls are used by this mode.
+
+## Private history
+
+Use a separate shell. Set EQUITY_PRIVATE to 1 and EQUITY_NETWORK to 0.
+Run the same command with a different port, such as 8575. Only use an authorized local
+data/stock_data.csv in this folder. Do not share the file, backups or private exports.
+No snapshot is included. The dashboard reads files and never replaces them.
+
+The expected columns are Symbol, Date (YYYY-MM-DD), Close and Fetched (one ISO timestamp
+with UTC offset per symbol). Open, High, Low and Volume enable additional displays.
+Missing fields can disable individual plots. Reload local file rereads the CSV.
+Only explicit private mode with EQUITY_NETWORK also set to 1 enables the legacy
+portal adapter. It relies on the site's response structure, caches for 60 seconds
+and may return delayed or unavailable observations. No retrieval rights are implied.
+
+Dates use Pakistan time. Age warnings use calendar time, including holidays.
+The daily summary follows the last selected session. Daily changes compare unadjusted
+closes and can include a prior session outside the selection. One-day intraday
+observations, when available, are separate from daily history and CSV exports.
+CSV data follows the newest-first table order. No forecast or accuracy guarantee.
+
+## Offline checks
+
+    python -B -m unittest -v test_dashboard
+
+Tests use generated data, mocked requests and temporary snapshots. The internal
+snapshot writer checks all seven symbols, retained dates and timestamps before
+backing up and atomically replacing a file. It assumes a single writer. No refresh
+script that writes a snapshot is bundled.
