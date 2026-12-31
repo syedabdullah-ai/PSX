@@ -1,8 +1,8 @@
 # PSX | Equity Atlas
 
-[Open the interactive synthetic showcase](https://syedabdullah-ai.github.io/PSX/)
+[Open the full Streamlit dashboard](https://psx-equity-atlas.streamlit.app/) · [Static GitHub Pages preview](https://syedabdullah-ai.github.io/PSX/)
 
-The static Pages preview uses generated data and bundled Plotly.js. The Python app adds custom dates, private history and additional analysis.
+Both public links use generated fictional data (no market feed). The full Streamlit dashboard runs the actual Python application with custom dates and additional analysis; the static Pages preview uses bundled Plotly.js. Separately supplied private history remains a local-only option.
 
 
 Local session explorer for fictional data or separately supplied private history.
