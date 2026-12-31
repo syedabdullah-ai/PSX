@@ -12,7 +12,7 @@ Use PowerShell from the cloned PSX folder with the existing Python environment.
 
     $env:EQUITY_PRIVATE='0'
     $env:EQUITY_NETWORK='0'
-    python -B -m streamlit run app.py --server.port=8574
+    python -B -m streamlit run app.py --server.address=127.0.0.1 --server.port=8574
 
 Open http://127.0.0.1:8574. Streamlit binds to loopback. Stop with Ctrl+C.
 AUR, TID and GLN are fictional examples. A fixed seed generates weekday observations
@@ -22,7 +22,7 @@ No market files or portal calls are used by this mode.
 ## Private history
 
 Use a separate shell. Set EQUITY_PRIVATE to 1 and EQUITY_NETWORK to 0.
-Run the same command with a different port, such as 8575. Only use an authorized local
+Run the same command with explicit loopback binding and a different port, such as 8575. Only use an authorized local
 data/stock_data.csv in this folder. Do not share the file, backups or private exports.
 No snapshot is included. The dashboard reads files and never replaces them.
 
@@ -31,13 +31,15 @@ with UTC offset per symbol). Open, High, Low and Volume enable additional displa
 Missing fields can disable individual plots. Reload local file rereads the CSV.
 Only explicit private mode with EQUITY_NETWORK also set to 1 enables the legacy
 portal adapter. It relies on the site's response structure, caches for 60 seconds
-and may return delayed or unavailable observations. No retrieval rights are implied.
+and may return delayed or unavailable observations. If a refresh fails, previously accepted portal history is retained in the current browser session; the failed attempt time is displayed separately from the data retrieval time. No retrieval rights are implied.
+
+For a public Streamlit Cloud deployment, use app.py and leave EQUITY_PRIVATE and EQUITY_NETWORK unset (or 0). Public synthetic mode starts without a local CSV or a market connection. Private mode refuses to start unless the server address is explicitly loopback.
 
 Dates use Pakistan time. Age warnings use calendar time, including holidays.
 The daily summary follows the last selected session. Daily changes compare unadjusted
 closes and can include a prior session outside the selection. One-day intraday
 observations, when available, are separate from daily history and CSV exports.
-CSV data follows the newest-first table order. No forecast or accuracy guarantee.
+Selected range change compares first and last observations inside the selected window, not the full history. The CSV follows the newest-first table order with data origin and retrieval metadata. Synthetic data is fictional. No forecast or accuracy guarantee.
 
 ## Offline checks
 

@@ -1,6 +1,5 @@
 import os
-from utils.feed import DEMO, SNAPSHOT, synthetic, read_saved, stale, export_csv
-from utils.data_processor import ZONE
+from utils.feed import DEMO, SNAPSHOT, synthetic, read_saved, stale, export_csv, now_pkt
 from pathlib import Path
 import pandas as pd
 import streamlit as st
@@ -13,6 +12,9 @@ TITLE = "Equity Atlas | Session explorer"
 st.set_page_config(page_title=TITLE, page_icon="📈", layout="wide")
 st.html(Path("assets/style.css"))
 private = os.getenv("EQUITY_PRIVATE") == "1"
+if private and st.get_option("server.address") not in ("127.0.0.1", "::1", "localhost"):
+    st.error("Private history is only available on an explicitly loopback-bound local server. Start Streamlit with --server.address=127.0.0.1.")
+    st.stop()
 online = private and os.getenv("EQUITY_NETWORK") == "1"
 if online:
     from utils.data_fetcher import cached
@@ -47,7 +49,7 @@ def dashboard():
     if private:
         st.caption(label)
     df, ticks = pd.DataFrame(), pd.DataFrame()
-    now = pd.Timestamp.now(tz=ZONE)
+    now = now_pkt()
     origin = "Synthetic demo"
     if not private:
         df = synthetic(symbol)
@@ -55,10 +57,32 @@ def dashboard():
     else:
         if online:
             with st.spinner("Checking the data portal..."):
-                df, ticks, _, fetched, notes = cached(symbol)
+                df, ticks, _, attempt, notes = cached(symbol)
+            now = now_pkt()
+            state_key = "accepted_portal:" + symbol
             origin = "PSX portal | May be delayed"
             for message in notes:
                 st.warning(message)
+            if not df.empty:
+                valid = (df.index[-1].date() <= now.date()
+                         and attempt <= now
+                         and df.index[-1].date() <= attempt.date())
+                if state_key in st.session_state:
+                    previous, _, previous_fetch = st.session_state[state_key]
+                    valid = valid and df.index[-1] >= previous.index[-1] and attempt >= previous_fetch
+                if not valid:
+                    st.warning("Portal timestamps were inconsistent or older than the retained data. Ignoring the returned data.")
+                    df = pd.DataFrame()
+            if not df.empty:
+                fetched = attempt
+                st.session_state[state_key] = (df.copy(), ticks.copy(), fetched)
+            elif state_key in st.session_state:
+                df, ticks, fetched = st.session_state[state_key]
+                origin = "Previous successful portal data | May be delayed"
+                st.warning("The latest refresh did not return valid daily history. Keeping the previous successful observations.")
+                st.caption(f"Last portal attempt | {attempt:%d %b %Y %H:%M:%S} PKT | Failed")
+            else:
+                st.caption(f"Last portal attempt | {attempt:%d %b %Y %H:%M:%S} PKT | Failed")
         if df.empty:
             ticks = pd.DataFrame()
             try:
@@ -90,6 +114,9 @@ def dashboard():
         st.caption(f"Available dates | {df.index[0]:%d %b %Y} to {day:%d %b %Y}")
         st.info("Select a start and end date in the sidebar.")
         return
+    if custom and dates[0] > dates[1]:
+        st.error("Start date must not be after the end date.")
+        return
     daily = df.loc[str(dates[0]):str(dates[1])] if custom else window(df,period)
     if daily.empty:
         st.info(f"{label} | No daily sessions in this range. Choose weekdays between {df.index[0]:%d %b %Y} and {day:%d %b %Y}.")
@@ -114,8 +141,12 @@ def dashboard():
         tone = ("up" if change > 0 else "down") if change and i in (2,3) else ""
         cards += f'<div class="tile">{title}<strong class="{tone}">{value}</strong><small>{detail}</small></div>'
     st.html(f'<div class="tiles">{cards}</div>')
+    movement, drawdown, average = range_stats(daily)
+    if movement is not None:
+        st.caption(f"Selected range change | {movement:+.2f}% | Unadjusted first-to-last close")
+    else:
+        st.caption("Selected range change | N/A (one session)")
     with st.expander("Range statistics and methodology"):
-        movement, drawdown, average = range_stats(daily)
         st.write(f"**{daily.index[0]:%d %b %Y} to {daily.index[-1]:%d %b %Y}**")
         if movement is None:
             st.caption("Select at least two sessions for change and drawdown.")
@@ -145,7 +176,7 @@ def dashboard():
             with st.expander("Intraday values"):
                 st.dataframe(view[["Close"]])
     st.subheader("Session history")
-    st.caption(f"{origin} | {symbol}  ·  End of day  ·  PKR  ·  {len(daily):,} sessions")
+    st.caption(f"{origin} | {symbol}  ·  End of day  ·  PKR  ·  {len(daily):,} sessions | Newest first")
     table = daily[[c for c in FIELDS if c in daily]].iloc[::-1].reset_index()
     table.Date = table.Date.dt.strftime("%Y-%m-%d")
     st.download_button("Download CSV",export_csv(daily[[c for c in FIELDS if c in daily]].iloc[::-1], symbol, origin, fetched),f"{symbol if private else 'synthetic-'+symbol}-{table.Date.iloc[0]}.csv","text/csv",icon=":material/download:")
